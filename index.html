@@ -1,0 +1,53 @@
+<!doctype html><html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Jarvis</title>
+<style>body{margin:0;background:#06121f;color:#dff6ff;font-family:sans-serif;text-align:center;padding:16px}h1{letter-spacing:6px;color:#4fd8ff}
+#mic{width:140px;height:140px;border-radius:50%;border:4px solid #4fd8ff;background:#0b2a44;color:#fff;font-size:48px}#mic.on{background:#c0392b}
+#out{min-height:60px;margin:14px 0;font-size:18px}a.go{display:none;background:#25d366;color:#000;padding:16px;border-radius:12px;font-size:20px;text-decoration:none;margin:10px 0}
+input,button.s{width:100%;box-sizing:border-box;padding:12px;margin:5px 0;border-radius:8px;border:0;font-size:16px}details{margin-top:24px;text-align:left}</style></head><body>
+<h1>JARVIS</h1><button id="mic">🎤</button><div id="out">Button dabao aur bolo:<br>"Papa ko phone lagao"</div><a id="go" class="go"></a>
+<input id="txt" placeholder="Ya yahan likho..."><button class="s" id="run">Chalao</button>
+<details id="set"><summary>⚙️ Numbers save karo (sirf pehli baar)</summary>
+<input id="papa" type="tel" placeholder="Papa ka number (10 digit)"><input id="mummy" type="tel" placeholder="Mummy ka number (10 digit)"><button class="s" id="save">Save</button></details>
+<script>
+const $=id=>document.getElementById(id);
+const get=k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}};
+['papa','mummy'].forEach(k=>$(k).value=get(k));
+$('save').onclick=()=>{try{['papa','mummy'].forEach(k=>localStorage.setItem(k,$(k).value.replace(/\D/g,'').slice(-10)));say('Numbers save ho gaye')}catch(e){say('Save nahi ho paya')}};
+function say(t){$('out').textContent=t;if(window.speechSynthesis){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='hi-IN';speechSynthesis.speak(u)}}
+let pending=null;
+function parse(raw){
+  const t=raw.toLowerCase().trim();
+  const who=/papa|पापा/.test(t)?'papa':/mumm?y|mamm?y|मम्मी|मम्मा|माँ|मां/.test(t)?'mummy':null;
+  if(/whats ?app|व्हाट्स ?[ऐए]प|वाट्स ?[ऐए]प|व्हाट्सएप|message|मैसेज/.test(t)){
+    const m=raw.match(/(?:\ski\s|\sकि\s|\sbolo\s|\sबोलो\s)(.+)$/i);return {act:'wa',who,msg:m?m[1].trim():''}}
+  if(/phone|call|फोन|फ़ोन|कॉल/.test(t))return {act:'call',who};
+  if(/time|टाइम|samay|समय|baje|बजे/.test(t))return {act:'time'};
+  if(/youtube|यूट्यूब/.test(t))return {act:'yt'};
+  return {act:'search',q:raw};
+}
+function open_(url,label){const a=$('go');a.href=url;a.textContent=label;a.style.display='block';location.href=url}
+function run(raw){
+  $('go').style.display='none';
+  let c=parse(raw);
+  if(pending){c={act:'wa',who:pending,msg:raw};pending=null}
+  if(c.act==='time')return say('Abhi '+new Date().toLocaleTimeString('hi-IN',{hour:'numeric',minute:'2-digit'})+' hue hain');
+  if(c.act==='yt'){say('YouTube khol raha hoon');return open_('https://www.youtube.com','YouTube kholo')}
+  if(c.act==='search'){say('Google par dhoondh raha hoon');return open_('https://www.google.com/search?q='+encodeURIComponent(c.q),'Google kholo')}
+  if(!c.who)return say('Kisko? Papa ya Mummy bolo');
+  const n=get(c.who);
+  if(!n){$('set').open=true;return say('Pehle '+c.who+' ka number save karo')}
+  if(c.act==='call'){say(c.who+' ko phone laga raha hoon');return open_('tel:+91'+n,'📞 '+c.who+' ko call karo')}
+  if(!c.msg){pending=c.who;return say('Kya message bhejna hai? Mic dabakar bolo')}
+  say('WhatsApp khol raha hoon. Send button dabao');
+  open_('https://wa.me/91'+n+'?text='+encodeURIComponent(c.msg),'💬 WhatsApp par bhejo');
+}
+$('run').onclick=()=>$('txt').value&&run($('txt').value);
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+$('mic').onclick=()=>{
+  if(!SR)return say('Is browser mein awaaz nahi chalti. Chrome use karo');
+  if(window.speechSynthesis)speechSynthesis.cancel();
+  const r=new SR();r.lang='hi-IN';$('mic').classList.add('on');
+  r.onresult=e=>run(e.results[0][0].transcript);
+  r.onerror=e=>say('Sunai nahi diya ('+e.error+'). Mic permission check karo');
+  r.onend=()=>$('mic').classList.remove('on');r.start();
+};
+</script></body></html>
